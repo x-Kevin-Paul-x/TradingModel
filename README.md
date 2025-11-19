@@ -22,11 +22,12 @@ MEtrad is a algorithmic trading simulation that combines machine learning with t
 MEtrad now includes an interactive web-based dashboard built with Streamlit. This dashboard allows you to run trading simulations with custom parameters and visualize the results in real-time.
 
 ![MEtrad Dashboard](images/dashboard.png)
+_The new dashboard, featuring a tabbed interface for enhanced usability._
 
 ### Dashboard Features:
 - **Interactive Controls:** Select stock symbols, and date ranges for your simulations.
 - **Real-time Simulation:** Run the trading bot directly from the dashboard.
-- **Rich Visualizations:** View portfolio growth, candlestick charts with trade signals, and performance metrics.
+- **Rich Visualizations:** View portfolio growth, candlestick charts with trade signals, and performance metrics in a new tabbed interface.
 - **Toggleable Theme:** Switch between dark and light modes for comfortable viewing.
 
 ## Overview
@@ -42,10 +43,11 @@ MEtrad is designed to help traders and investors make data-driven decisions in t
 
 **Trading Intelligence:**
 - **Machine Learning Prediction:** XGBoost model optimized for stock price movement prediction
-- **Multi-Strategy Framework:** Implementation of three distinct trading strategies:
+- **Multi-Strategy Framework:** Implementation of four distinct trading strategies:
   - Moving Average Crossover with RSI and momentum filters
   - Enhanced RSI with volume and trend confirmations
   - Dynamic Price Momentum with volatility adaptation
+  - **New:** Bollinger Bands Strategy
 - **Backtesting Engine:** Thorough strategy evaluation against historical data
 
 **Portfolio Management:**
@@ -121,7 +123,7 @@ This will run the complete simulation in your terminal and print the final perfo
 
 ## Trading Strategies
 
-MEtrad implements three sophisticated trading strategies:
+MEtrad implements four sophisticated trading strategies:
 
 **Moving Average Crossover (Enhanced)**
 - Uses SMA20 and SMA50 crossovers as primary signals
@@ -140,6 +142,11 @@ MEtrad implements three sophisticated trading strategies:
 - Acceleration and deceleration measurements
 - Volume-weighted momentum calculation
 - Volatility normalization for consistent signal generation
+
+**Bollinger Bands Strategy**
+- Uses the upper and lower Bollinger Bands to generate buy and sell signals.
+- A buy signal is generated when the price crosses below the lower band.
+- A sell signal is generated when the price crosses above the upper band.
 
 ## Machine Learning Model
 
@@ -205,3 +212,11 @@ Contributions are welcome! To contribute to MEtrad:
 
 Please ensure your code follows the project's style guidelines and includes appropriate tests.
 
+---
+_Screenshots to be added below this line_
+
+### New Dashboard UI
+![New Dashboard UI](images/new_dashboard_ui.png)
+
+### Bollinger Bands Strategy Results
+![Bollinger Bands Strategy Results](images/bollinger_bands_results.png)
