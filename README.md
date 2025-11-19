@@ -21,7 +21,7 @@ MEtrad is a algorithmic trading simulation that combines machine learning with t
 
 MEtrad now includes an interactive web-based dashboard built with Streamlit. This dashboard allows you to run trading simulations with custom parameters and visualize the results in real-time.
 
-![MEtrad Dashboard](images/dashboard.png)
+![MEtrad Dashboard](images/new_dashboard_ui.png)
 _The new dashboard, featuring a tabbed interface for enhanced usability._
 
 ### Dashboard Features:
@@ -211,12 +211,6 @@ Contributions are welcome! To contribute to MEtrad:
 5. Open a Pull Request
 
 Please ensure your code follows the project's style guidelines and includes appropriate tests.
-
----
-_Screenshots to be added below this line_
-
-### New Dashboard UI
-![New Dashboard UI](images/new_dashboard_ui.png)
 
 ### Bollinger Bands Strategy Results
 ![Bollinger Bands Strategy Results](images/bollinger_bands_results.png)
