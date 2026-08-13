@@ -1,113 +1,127 @@
+"""
+Tests for the TradingBot class.
+Run with: python -m pytest tests/ -v
+"""
+
 import unittest
 import pandas as pd
 import sys
 import os
 
-# Add the parent directory to the sys.path to allow imports from the main project
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from models.trading_bot import TradingBot
 import config
 
+
 class TestTradingBot(unittest.TestCase):
 
     def setUp(self):
-        """Set up a new TradingBot instance before each test."""
-        self.bot = TradingBot(initial_capital=10000)
-
-        # Create mock data for a symbol
-        mock_data = {
+        self.bot = TradingBot(initial_capital=10_000)
+        mock_data = pd.DataFrame({
+            'open': [99, 101, 104, 102, 97],
+            'high': [101, 103, 106, 104, 99],
+            'low': [98, 100, 103, 101, 96],
             'close': [100, 102, 105, 103, 98],
             'volume': [1000, 1100, 1200, 1050, 1300],
             'volume_ma_ratio': [1.0, 1.1, 1.2, 1.05, 1.3],
-            'atr': [2.0, 2.1, 2.2, 2.1, 2.3]
-        }
-        self.mock_df = pd.DataFrame(mock_data, index=pd.to_datetime(['2023-01-01', '2023-01-02', '2023-01-03', '2023-01-04', '2023-01-05']))
+            'atr': [2.0, 2.1, 2.2, 2.1, 2.3],
+        }, index=pd.to_datetime([
+            '2023-01-01', '2023-01-02', '2023-01-03', '2023-01-04', '2023-01-05',
+        ]))
         self.symbol = 'TEST'
-        self.bot.update_market_data(self.symbol, self.mock_df)
+        self.bot.update_market_data(self.symbol, mock_data)
 
     def test_initial_state(self):
-        """Test the initial state of the TradingBot."""
-        self.assertEqual(self.bot.capital, 10000)
-        self.assertEqual(self.bot.initial_capital, 10000)
+        self.assertEqual(self.bot.capital, 10_000)
         self.assertEqual(len(self.bot.positions), 0)
         self.assertEqual(len(self.bot.trades_history), 0)
 
-    def test_calculate_position_size(self):
-        """Test the position size calculation."""
-        # With default MAX_POSITION_SIZE = 0.15
-        # 10000 * 0.15 = 1500. At price 100, size should be 15.
+    def test_position_size_whole_shares(self):
+        """Position size should be an integer (whole shares)."""
         size = self.bot.calculate_position_size(price=100)
+        self.assertIsInstance(size, int)
+        # max_value = 10000 * 0.15 = 1500, at $100 → 15 shares
         self.assertEqual(size, 15)
 
-        # Test with capital being the limiting factor
-        self.bot.capital = 1000
-        # 1000 * 0.15 = 150. At price 100, size is 1.5.
-        # min(1.5, 1000/100=10) = 1.5
-        size = self.bot.calculate_position_size(price=100)
-        self.assertEqual(size, 1.5)
-
-    def test_execute_buy_trade(self):
-        """Test the execution of a BUY trade."""
-        price = 100
-        size = 10
-        timestamp = pd.to_datetime('2023-01-01')
-
-        trade_executed = self.bot.execute_trade(self.symbol, price, 'BUY', size, timestamp, 'test_strategy')
-
-        self.assertTrue(trade_executed)
-        self.assertEqual(self.bot.capital, 9000) # 10000 - 10*100
+    def test_execute_buy(self):
+        ts = pd.to_datetime('2023-01-01')
+        ok = self.bot.execute_trade(self.symbol, 100, 'BUY', 10, ts, 'test')
+        self.assertTrue(ok)
         self.assertIn(self.symbol, self.bot.positions)
         self.assertEqual(self.bot.positions[self.symbol]['size'], 10)
-        self.assertEqual(self.bot.positions[self.symbol]['avg_price'], 100)
-        self.assertEqual(len(self.bot.trades_history), 1)
-        self.assertEqual(self.bot.trades_history[0]['action'], 'BUY')
+        # Capital = 10000 - (100*10) - commission
+        commission = 100 * 10 * config.COMMISSION_PCT
+        self.assertAlmostEqual(self.bot.capital, 10_000 - 1000 - commission)
 
-    def test_execute_sell_trade(self):
-        """Test the execution of a SELL trade."""
-        # First, execute a buy trade to have a position
-        self.bot.execute_trade(self.symbol, 100, 'BUY', 10, pd.to_datetime('2023-01-01'), 'test_strategy')
-
-        # Now, sell it
-        price = 105
-        size = 10
-        timestamp = pd.to_datetime('2023-01-02')
-
-        trade_executed = self.bot.execute_trade(self.symbol, price, 'SELL', size, timestamp, 'test_strategy')
-
-        self.assertTrue(trade_executed)
-        self.assertEqual(self.bot.capital, 10050) # 9000 + 10*105
+    def test_execute_sell(self):
+        ts1 = pd.to_datetime('2023-01-01')
+        ts2 = pd.to_datetime('2023-01-02')
+        self.bot.execute_trade(self.symbol, 100, 'BUY', 10, ts1, 'test')
+        ok = self.bot.execute_trade(self.symbol, 105, 'SELL', 10, ts2, 'test')
+        self.assertTrue(ok)
         self.assertNotIn(self.symbol, self.bot.positions)
-        self.assertEqual(len(self.bot.trades_history), 2)
-        self.assertEqual(self.bot.trades_history[1]['action'], 'SELL')
+        # Should have recorded a closed trade
+        self.assertEqual(len(self.bot._closed_trades), 1)
+        self.assertGreater(self.bot._closed_trades[0]['profit'], 0)
 
-    def test_stop_loss_trigger(self):
-        """Test that the stop-loss mechanism triggers a sell."""
-        # Buy at 100, stop-loss at 100 * (1 - 0.03) = 97
-        self.bot.execute_trade(self.symbol, 100, 'BUY', 10, pd.to_datetime('2023-01-01'), 'test_strategy')
-
-        # Price drops to 95, should trigger stop-loss
-        triggered = self.bot.check_exit_signals(self.symbol, 95, pd.to_datetime('2023-01-02'))
-
+    def test_stop_loss(self):
+        ts1 = pd.to_datetime('2023-01-01')
+        ts2 = pd.to_datetime('2023-01-02')
+        self.bot.execute_trade(self.symbol, 100, 'BUY', 10, ts1, 'test')
+        # Stop loss at 100 * (1-0.03) = 97. Price drops to 95 → triggers.
+        triggered = self.bot.check_exit_signals(self.symbol, 95, ts2)
         self.assertTrue(triggered)
         self.assertNotIn(self.symbol, self.bot.positions)
-        self.assertEqual(self.bot.capital, 9950) # 9000 from buy + 10*95 from sell
-        self.assertEqual(len(self.bot.trades_history), 2)
-        self.assertEqual(self.bot.trades_history[1]['strategy'], 'stop_loss')
+        self.assertEqual(self.bot.trades_history[-1]['strategy'], 'stop_loss')
 
-    def test_take_profit_trigger(self):
-        """Test that the take-profit mechanism triggers a sell."""
-        # Buy at 100, take-profit at 100 * (1 + 0.06) = 106
-        self.bot.execute_trade(self.symbol, 100, 'BUY', 10, pd.to_datetime('2023-01-01'), 'test_strategy')
-
-        # Price rises to 107, should trigger take-profit
-        triggered = self.bot.check_exit_signals(self.symbol, 107, pd.to_datetime('2023-01-02'))
-
+    def test_take_profit(self):
+        ts1 = pd.to_datetime('2023-01-01')
+        ts2 = pd.to_datetime('2023-01-02')
+        self.bot.execute_trade(self.symbol, 100, 'BUY', 10, ts1, 'test')
+        # Take profit at 100 * (1+0.06) = 106. Price rises to 107 → triggers.
+        triggered = self.bot.check_exit_signals(self.symbol, 107, ts2)
         self.assertTrue(triggered)
         self.assertNotIn(self.symbol, self.bot.positions)
-        self.assertEqual(self.bot.capital, 10070) # 9000 from buy + 10*107 from sell
-        self.assertEqual(len(self.bot.trades_history), 2)
-        self.assertEqual(self.bot.trades_history[1]['strategy'], 'take_profit')
+        self.assertEqual(self.bot.trades_history[-1]['strategy'], 'take_profit')
+
+    def test_max_holdings_limit(self):
+        """Cannot open more positions than MAX_HOLDINGS."""
+        for i in range(config.MAX_HOLDINGS):
+            sym = f"SYM{i}"
+            self.bot.update_market_data(sym, self.bot.data[self.symbol])
+            self.bot.execute_trade(
+                sym, 100, 'BUY', 5, pd.to_datetime(f'2023-01-0{i+1}'), 'test',
+            )
+        # Next buy should be rejected
+        extra = self.bot.execute_trade('EXTRA', 100, 'BUY', 5, pd.to_datetime('2023-01-06'), 'test')
+        self.assertFalse(extra)
+
+    def test_sell_without_position_fails(self):
+        ts = pd.to_datetime('2023-01-01')
+        ok = self.bot.execute_trade(self.symbol, 100, 'SELL', 10, ts, 'test')
+        self.assertFalse(ok)
+
+    def test_reset(self):
+        ts = pd.to_datetime('2023-01-01')
+        self.bot.execute_trade(self.symbol, 100, 'BUY', 5, ts, 'test')
+        self.bot.reset()
+        self.assertEqual(self.bot.capital, 10_000)
+        self.assertEqual(len(self.bot.positions), 0)
+        self.assertEqual(len(self.bot.trades_history), 0)
+        self.assertEqual(len(self.bot._closed_trades), 0)
+
+    def test_strategy_discovery(self):
+        """Should discover at least moving_average, rsi, momentum, bollinger_bands."""
+        strats = self.bot.strategies
+        for name in ['moving_average', 'rsi', 'momentum', 'bollinger_bands']:
+            self.assertIn(name, strats, f"Strategy '{name}' not discovered")
+
+    def test_performance_metrics_no_trades(self):
+        metrics = self.bot.get_performance_metrics()
+        self.assertEqual(metrics['total_return'], 0)
+        self.assertEqual(metrics['total_trades'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,216 +1,233 @@
-# MEtrad - Advanced Algorithmic Trading System
+# MEtrad — Algorithmic Trading Learning Lab
 
-MEtrad is a algorithmic trading simulation that combines machine learning with technical analysis to generate high-quality trading signals and effectively manage stock portfolios. The system leverages Polygon.io's market data API, employs an optimized XGBoost prediction model, and implements multiple trading strategies with robust risk management features.
+> **A hands-on project to learn machine learning, technical analysis, and algorithmic trading through experimentation.**
 
-## Table of Contents
-- [Overview](#overview)
-- [Key Features](#key-features)
-- [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Configuration](#configuration)
-- [Using MEtrad](#using-metrad)
-- [Trading Strategies](#trading-strategies)
-- [Machine Learning Model](#machine-learning-model)
-- [Data Processing](#data-processing)
-- [Risk Management System](#risk-management-system)
-- [Performance Metrics](#performance-metrics)
-- [Contributing](#contributing)
+MEtrad is a paper-trading simulator that combines an XGBoost ML model with four rule-based trading strategies. It fetches real market data from Polygon.io, engineers features from 15+ technical indicators, trains a classifier, and backtests multiple strategies — all through an interactive Streamlit dashboard or a CLI runner.
 
-## Interactive Dashboard
+---
 
-MEtrad now includes an interactive web-based dashboard built with Streamlit. This dashboard allows you to run trading simulations with custom parameters and visualize the results in real-time.
+## What You'll Learn
 
-![MEtrad Dashboard](images/new_dashboard_ui.png)
-_The new dashboard, featuring a tabbed interface for enhanced usability._
+| Area | Concepts |
+|---|---|
+| **Machine Learning** | Feature engineering, XGBoost, hyperparameter tuning, cross-validation, SHAP explanations, overfitting vs. underfitting |
+| **Technical Analysis** | RSI, MACD, Bollinger Bands, moving averages, ATR, volume indicators |
+| **Trading Systems** | Backtesting, position sizing, stop-loss/take-profit, commission modeling, Sharpe ratio, max drawdown |
+| **Software Design** | Strategy pattern, auto-discovery, data pipelines, API caching, modular architecture |
+| **Data Science** | Data leakage prevention, chronological splitting, feature importance, return distributions |
 
-### Dashboard Features:
-- **Interactive Controls:** Select stock symbols, and date ranges for your simulations.
-- **Real-time Simulation:** Run the trading bot directly from the dashboard.
-- **Rich Visualizations:** View portfolio growth, candlestick charts with trade signals, and performance metrics in a new tabbed interface.
-- **Toggleable Theme:** Switch between dark and light modes for comfortable viewing.
+---
 
-## Overview
+## Architecture
 
-MEtrad is designed to help traders and investors make data-driven decisions in the stock market. By combining cutting-edge machine learning techniques with established technical analysis indicators, the system generates actionable buy and sell signals. The integrated trading bot executes these signals while implementing comprehensive risk management strategies to protect your portfolio. The system's performance is continuously evaluated using industry-standard metrics like total return, Sharpe ratio, and maximum drawdown.
+```
+MEtrad/
+├── app.py                    ← Streamlit dashboard (frontend)
+├── run.py                    ← CLI entry point
+├── config.py                 ← All tunable parameters (one place)
+├── simulation_runner.py      ← Orchestrates the full pipeline
+├── models/
+│   ├── ml_model.py           ← XGBoost wrapper (train/predict/explain)
+│   └── trading_bot.py        ← Paper-trading engine + strategy runner
+├── strategies/
+│   ├── base_strategy.py      ← Abstract base class (Template Method pattern)
+│   ├── moving_average_strategy.py
+│   ├── rsi_strategy.py
+│   ├── momentum_strategy.py
+│   └── bollinger_bands_strategy.py
+├── utils/
+│   ├── data_processor.py     ← Data fetching, indicators, feature engineering
+│   └── visualization.py      ← Plotly chart generators
+├── tests/
+│   ├── test_ml_model.py
+│   └── test_trading_bot.py
+└── requirements.txt
+```
 
-## Key Features
+### Data Flow
 
-**Data & Analysis:**
-- **Real-time Data Integration:** Seamless fetching of historical and current stock data via Polygon.io API
-- **Comprehensive Technical Analysis:** Calculation of 15+ technical indicators using the `ta` library
-- **Advanced Feature Engineering:** Creation of custom predictive features for machine learning models
+```
+Polygon.io API → DataProcessor → Technical Indicators → Feature Engineering
+                                                              ↓
+                                              ┌──── ML Model (XGBoost) ────┐
+                                              │   train / tune / predict   │
+                                              └────────────┬───────────────┘
+                                                           ↓
+                                              ML predictions + Price data
+                                                           ↓
+                                              ┌──── TradingBot ────────────┐
+                                              │  Strategy 1: Moving Avg    │
+                                              │  Strategy 2: RSI           │
+                                              │  Strategy 3: Momentum      │
+                                              │  Strategy 4: Bollinger     │
+                                              └────────────┬───────────────┘
+                                                           ↓
+                                              Performance Comparison Table
+                                              Best strategy is selected
+```
 
-**Trading Intelligence:**
-- **Machine Learning Prediction:** XGBoost model optimized for stock price movement prediction
-- **Multi-Strategy Framework:** Implementation of four distinct trading strategies:
-  - Moving Average Crossover with RSI and momentum filters
-  - Enhanced RSI with volume and trend confirmations
-  - Dynamic Price Momentum with volatility adaptation
-  - **New:** Bollinger Bands Strategy
-- **Backtesting Engine:** Thorough strategy evaluation against historical data
+---
 
-**Portfolio Management:**
-- **Intelligent Risk Management:** Stop-loss, take-profit, and position sizing
-- **Capital Preservation:** Maximum holdings limits and volume filters
-- **Performance Analytics:** Detailed metrics and visual performance dashboards
-
-**System Design:**
-- **Highly Configurable:** Customizable parameters for strategies and risk tolerance
-- **Modular Architecture:** Easily extendable for new strategies and features
-- **Visualization Tools:** Performance dashboards for intuitive analysis
-
-## Getting Started
+## Quick Start
 
 ### Prerequisites
-
-- Python 3.8 or higher
-- Polygon.io API key
+- Python 3.10+
+- A free [Polygon.io API key](https://polygon.io/)
 
 ### Installation
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/x-Kevin-Paul-x/TradingModel.git
-   cd TradingModel
-   ```
-
-2. **Install dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
+```bash
+git clone https://github.com/x-Kevin-Paul-x/TradingModel.git
+cd TradingModel
+pip install -r requirements.txt
+```
 
 ### Configuration
 
-1. **Environment Variables:**
-   Create a `.env` file in the project root with your API credentials:
-   ```
-   POLYGON_API_KEY=your_polygon_api_key
-   ```
-   Use the provided `.env.example` as a template.
+Create a `.env` file in the project root:
 
-2. **Strategy Parameters:**
-   Modify the `config.py` file to adjust:
-   - Data ranges (`TRAINING_START_DATE`, `TRAINING_END_DATE`)
-   - Trading universe (`TRADING_SYMBOLS`)
-   - Capital allocation (`INITIAL_CAPITAL`)
-   - Risk parameters (`STOP_LOSS_PCT`, `TAKE_PROFIT_PCT`)
-   - Position sizing (`MAX_POSITION_SIZE`, `MAX_HOLDINGS`)
+```
+POLYGON_API_KEY=your_key_here
+```
 
-## Using MEtrad
+Then edit `config.py` to experiment with parameters:
 
-You can run MEtrad in two ways: through the interactive dashboard or via the command line for a quick simulation.
+```python
+INITIAL_CAPITAL = 100_000      # Starting capital
+TRADING_SYMBOLS = ["AAPL", "GOOGL"]  # Stocks to trade
+STOP_LOSS_PCT = 0.03           # 3% stop loss
+TAKE_PROFIT_PCT = 0.06         # 6% take profit (1:2 risk/reward)
+MAX_POSITION_SIZE = 0.15       # Max 15% in one stock
+COMMISSION_PCT = 0.001         # 0.1% commission per trade
+```
 
-### Interactive Dashboard
+### Run
 
-To launch the interactive dashboard, run the following command:
-
+**Interactive Dashboard:**
 ```bash
 streamlit run app.py
 ```
 
-This will open a new tab in your browser with the MEtrad dashboard. From there, you can configure your simulation parameters and visualize the results.
-
-### Command-Line Simulation
-
-For a non-interactive simulation that uses the default parameters from `config.py`, run:
-
+**CLI (uses defaults from config.py):**
 ```bash
 python run.py
 ```
 
-This will run the complete simulation in your terminal and print the final performance metrics.
+**Run Tests:**
+```bash
+python -m pytest tests/ -v
+```
+
+---
 
 ## Trading Strategies
 
-MEtrad implements four sophisticated trading strategies:
+All strategies auto-discovered at runtime. Add a new `*_strategy.py` file in `strategies/` and it's automatically available.
 
-**Moving Average Crossover (Enhanced)**
-- Uses SMA20 and SMA50 crossovers as primary signals
-- Applies RSI filters to avoid false breakouts
-- Incorporates momentum confirmation for trade direction
-- Uses Bollinger Bands for additional entry/exit points
+### 1. Moving Average Crossover
+- **Signal:** SMA-20 crosses above/below SMA-50
+- **Filters:** RSI, momentum direction, Bollinger Band touches
+- **Best for:** Trending markets
 
-**RSI Strategy (Advanced)**
-- Dynamic RSI thresholds that adapt to market volatility
-- Volume confirmation requirements for trade execution
-- Trend-following and counter-trend modes for different market conditions
-- Multiple exit conditions for profit protection
+### 2. RSI (Relative Strength Index)
+- **Signal:** Dynamic RSI thresholds that adapt to volatility
+- **Filters:** Volume confirmation, EMA trend, MACD, counter-trend detection
+- **Best for:** Range-bound markets with clear overbought/oversold zones
 
-**Momentum Strategy**
-- Multi-timeframe momentum analysis (1-day, 5-day, 20-day)
-- Acceleration and deceleration measurements
-- Volume-weighted momentum calculation
-- Volatility normalization for consistent signal generation
+### 3. Momentum
+- **Signal:** Multi-timeframe momentum (1d, 5d, 20d) all agreeing
+- **Filters:** Momentum acceleration, volume-weighted confidence
+- **Best for:** Strong trending markets with high conviction moves
 
-**Bollinger Bands Strategy**
-- Uses the upper and lower Bollinger Bands to generate buy and sell signals.
-- A buy signal is generated when the price crosses below the lower band.
-- A sell signal is generated when the price crosses above the upper band.
+### 4. Bollinger Bands
+- **Signal:** Price near lower band (%B < 0.05) → BUY; near upper band (%B > 0.95) → SELL
+- **Filters:** Volume confirmation
+- **Best for:** Mean-reverting, range-bound markets
 
-## Machine Learning Model
+All strategies can be enhanced with ML predictions — when the ML model agrees with the technical signal, the trade is taken; otherwise it's filtered out.
 
-The XGBoost classifier model lies at the heart of MEtrad's predictive capabilities:
+---
 
-- Feature-rich training on 15+ technical indicators
-- Automatic hyperparameter optimization
-- Feature importance analysis for model interpretability
-- SHAP value explanations for prediction transparency
-- Cross-validation for robust performance estimation
+## ML Model
 
-Models are saved after training, along with feature scalers and importance data.
+The XGBoost classifier predicts: *"Will the stock price be higher tomorrow?"*
 
-## Data Processing
+**Features used (17 total):**
+- Price: returns, log returns
+- Momentum: 1-day, 5-day, 20-day, RSI, Williams %R, MACD
+- Volatility: 5-day, 20-day rolling std, ATR, price range
+- Volume: volume/MA ratio, volume momentum, volume volatility, MFI
+- Relative: price/SMA20 ratio, price/SMA50 ratio
 
-MEtrad processes market data through several sophisticated stages:
+**Training pipeline:**
+1. Grid search over hyperparameters (n_estimators, max_depth, learning_rate)
+2. Early stopping with validation set to prevent overfitting
+3. Feature importance tracking + SHAP explanations
 
-1. **Acquisition:** Fetching from Polygon.io with smart retry mechanisms
-2. **Cleaning:** Handling missing values and outliers
-3. **Feature Engineering:** Creating predictive technical indicators
-4. **Normalization:** Scaling features for optimal model performance
-5. **Splitting:** Creating appropriate train/validation/test datasets
+---
 
-## Risk Management System
+## Risk Management
 
-MEtrad implements a multi-layered risk management approach:
+| Protection | Description |
+|---|---|
+| **Stop-Loss** | Auto-sell at 3% loss (configurable) |
+| **Take-Profit** | Auto-sell at 6% gain |
+| **Position Sizing** | Max 15% of capital in one stock, whole shares only |
+| **Max Holdings** | Max 3 simultaneous positions |
+| **Commission** | 0.1% per trade (realistic friction) |
+| **Volume Filter** | Skip trades when volume < 70% of 20-day average |
+| **ATR Filter** | Skip trades when expected move is too small |
 
-- **Position-Level Protection:**
-  - Stop-Loss orders (configurable percentage)
-  - Take-Profit targets (customizable risk/reward ratio)
-  - Trailing stops for trend-following strategies
-
-- **Portfolio-Level Protection:**
-  - Maximum position sizing (% of capital per position)
-  - Diversification rules (maximum holdings per sector)
-  - Capital allocation limits
-
-- **Market-Condition Filters:**
-  - Minimum volume requirements
-  - Volatility-based position sizing
-  - Expected return thresholds
+---
 
 ## Performance Metrics
 
-MEtrad evaluates trading performance using industry-standard metrics:
+| Metric | What It Measures |
+|---|---|
+| **Total Return** | Overall profit/loss as a percentage |
+| **Sharpe Ratio** | Return per unit of risk (from daily returns, annualized ×√252) |
+| **Max Drawdown** | Largest peak-to-trough decline (from daily portfolio values) |
+| **Win Rate** | Percentage of closed round-trip trades that were profitable |
+| **Total Commissions** | Cumulative trading costs |
 
-- Total Return (%)
-- Sharpe Ratio
-- Maximum Drawdown
-- Win/Loss Ratio
-- Average Profit per Trade
-- Risk-Adjusted Return
+---
+
+## Experiments to Try
+
+This project is designed for experimentation. Here are some ideas:
+
+1. **Change risk/reward ratio** — What happens with 2% stop-loss and 10% take-profit?
+2. **Add more symbols** — Does diversification (5+ stocks) improve the Sharpe ratio?
+3. **Tune the ML model** — Expand `XGB_PARAM_GRID` in config.py. Try Random Forest or LightGBM.
+4. **Create a new strategy** — Add `strategies/your_strategy.py` extending `BaseStrategy`. It's auto-discovered.
+5. **Feature engineering** — Add new indicators in `data_processor.py` (e.g., Stochastic Oscillator, ADX).
+6. **Walk-forward optimization** — Instead of one train/test split, retrain monthly.
+7. **Compare ML-only vs. rule-based vs. hybrid** — The simulation already does this!
+8. **Examine SHAP values** — Run `model.explain_model(X_test)` to see why the model makes each prediction.
+
+---
+
+## Known Limitations
+
+These are intentional simplifications for learning. Real trading is harder.
+
+- **No live trading** — Paper trading only. Connecting to a real broker requires order management, partial fills, etc.
+- **No slippage modeling** — We assume you get the exact closing price. In reality, large orders move the price.
+- **Daily bars only** — Intraday strategies (1m, 5m) would need different data handling.
+- **No short selling** — The bot only goes long (buys then sells).
+- **Look-ahead bias risk** — The target variable uses `shift(-1)`, which is safe with chronological splitting but dangerous if you shuffle data.
+- **Free API tier limits** — Polygon free tier: 5 calls/min, 2 years of history. Caching helps.
+
+---
 
 ## Contributing
 
-Contributions are welcome! To contribute to MEtrad:
-
 1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to your branch (`git push origin feature/amazing-feature`)
+2. Create a feature branch: `git checkout -b feature/your-feature`
+3. Write tests for new functionality
+4. Ensure `python -m pytest tests/ -v` passes
 5. Open a Pull Request
 
-Please ensure your code follows the project's style guidelines and includes appropriate tests.
+---
 
-### Bollinger Bands Strategy Results
-![Bollinger Bands Strategy Results](images/bollinger_bands_results.png)
+*Built for learning. Trade at your own risk.*
